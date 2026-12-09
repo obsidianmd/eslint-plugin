@@ -431,6 +431,7 @@ const WARN_RULES = [
 	"obsidianmd/commands/no-default-hotkeys",
 	"obsidianmd/commands/no-plugin-id-in-command-id",
 	"obsidianmd/commands/no-plugin-name-in-command-name",
+	"obsidianmd/commands/prefer-check-callback",
 	"obsidianmd/settings-tab/require-display",
 	"obsidianmd/settings-tab/prefer-setting-definitions",
 	"obsidianmd/settings-tab/prefer-update-over-display",
