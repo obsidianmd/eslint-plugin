@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `commands/prefer-check-callback` reports a `callback` or `editorCallback` in `addCommand()` that returns early when the workspace or editor does not allow the command, such as `if (!view) { new Notice("Open a note first"); return; }`. The command palette still offers such a command, and choosing it does nothing or only shows a notice. As a `checkCallback` or `editorCheckCallback`, the same check hides the command where it cannot run. A guard on anything else, such as a setting, is not reported. It warns in the `recommended` config ([#18](https://github.com/obsidianmd/eslint-plugin/issues/18)).
+- `commands/prefer-check-callback` reports a `callback` or `editorCallback` in `addCommand()` that returns early when the workspace or editor does not allow the command, such as `if (!view) { new Notice("Open a note first"); return; }`. The command palette still offers such a command, and choosing it does nothing or only shows a notice. As a `checkCallback` or `editorCheckCallback`, the same check hides the command where it cannot run. A guard on anything else, such as a setting, is not reported. It warns in the `recommended` config ([#297](https://github.com/obsidianmd/eslint-plugin/pull/297)).
 
 ## [0.6.0] - 2026-11-14
 
