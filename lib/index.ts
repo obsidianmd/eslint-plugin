@@ -97,6 +97,7 @@ const plugin: ObsidianmdPlugin = {
         "commands/no-plugin-id-in-command-id": commands.noPluginIdInCommandId,
         "commands/no-plugin-name-in-command-name":
             commands.noPluginNameInCommandName,
+        "commands/prefer-check-callback": commands.preferCheckCallback,
         "settings-tab/no-manual-html-headings":
             settingsTab.noManualHtmlHeadings,
         "settings-tab/no-problematic-settings-headings":
@@ -193,6 +194,7 @@ const recommendedPluginRulesConfigBase: RulesConfig = {
     "obsidianmd/commands/no-default-hotkeys": "warn",
     "obsidianmd/commands/no-plugin-id-in-command-id": "warn",
     "obsidianmd/commands/no-plugin-name-in-command-name": "warn",
+    "obsidianmd/commands/prefer-check-callback": "warn",
     "obsidianmd/settings-tab/no-manual-html-headings": "error",
     "obsidianmd/settings-tab/no-problematic-settings-headings": "error",
     "obsidianmd/settings-tab/require-display": "warn",
