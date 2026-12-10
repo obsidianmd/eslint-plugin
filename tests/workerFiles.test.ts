@@ -6,9 +6,10 @@ import { ESLint, type Linter } from "eslint";
 import globals from "globals";
 import plugin from "../lib/index.js";
 import { isWorkerFile } from "../lib/workerGlobals.js";
+import { configForFile } from "./configForFile.js";
 
 // The config calculateConfigForFile() gives for a JavaScript or TypeScript
-// file, whose languageOptions are JavaScript's. ESLint types the call `any`.
+// file, whose languageOptions are JavaScript's.
 type JsConfig = Linter.Config & { languageOptions?: Linter.LanguageOptions };
 
 // Web worker code runs without a window, so the recommended config switches off
@@ -99,14 +100,14 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 
 		for (const filename of WORKER_FILES) {
 			it(`switches off the window-only rules for ${filename}`, async () => {
-				const { rules = {} } = (await eslint.calculateConfigForFile(filename)) as JsConfig;
+				const { rules = {} } = await configForFile<JsConfig>(eslint, filename);
 				for (const rule of WINDOW_ONLY_RULES) {
 					assert.strictEqual(getSeverity(rules[rule] ?? "off"), "off", rule);
 				}
 			});
 
 			it(`keeps the security rules for ${filename}`, async () => {
-				const { rules = {} } = (await eslint.calculateConfigForFile(filename)) as JsConfig;
+				const { rules = {} } = await configForFile<JsConfig>(eslint, filename);
 				for (const [rule, severity] of Object.entries(STILL_ENFORCED)) {
 					assert.strictEqual(getSeverity(rules[rule]), severity, rule);
 				}
@@ -117,23 +118,23 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 		// the same options; the window-only rules are left out, not set to "off".
 		for (const extension of EXTENSIONS) {
 			it(`leaves out exactly the window-only rules for .${extension} worker files`, async () => {
-				const { rules: plain = {} } = (await eslint.calculateConfigForFile(`src/main.${extension}`)) as JsConfig;
+				const { rules: plain = {} } = await configForFile<JsConfig>(eslint, `src/main.${extension}`);
 				const expected = Object.fromEntries(Object.entries(plain).filter(([rule]) => !WINDOW_ONLY_RULES.includes(rule)));
 				for (const filename of [`src/indexer.worker.${extension}`, `src/workers/nested/helper.${extension}`]) {
-					const { rules = {} } = (await eslint.calculateConfigForFile(filename)) as JsConfig;
+					const { rules = {} } = await configForFile<JsConfig>(eslint, filename);
 					assert.deepStrictEqual(rules, expected, filename);
 				}
 			});
 		}
 
 		it("declares worker globals for worker files", async () => {
-			const { languageOptions } = (await eslint.calculateConfigForFile("src/workers/shims.ts")) as JsConfig;
+			const { languageOptions } = await configForFile<JsConfig>(eslint, "src/workers/shims.ts");
 			assert.ok(languageOptions?.globals && "importScripts" in languageOptions.globals);
 		});
 
 		for (const filename of WORKER_FILES) {
 			it(`switches off the browser and Obsidian globals a worker lacks for ${filename}`, async () => {
-				const { languageOptions } = (await eslint.calculateConfigForFile(filename)) as JsConfig;
+				const { languageOptions } = await configForFile<JsConfig>(eslint, filename);
 				const declared = languageOptions?.globals ?? {};
 				for (const name of NOT_IN_WORKERS) {
 					assert.strictEqual(declared[name], "off", name);
@@ -141,7 +142,7 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 			});
 
 			it(`keeps the browser globals a worker also has for ${filename}`, async () => {
-				const { languageOptions } = (await eslint.calculateConfigForFile(filename)) as JsConfig;
+				const { languageOptions } = await configForFile<JsConfig>(eslint, filename);
 				const declared = languageOptions?.globals ?? {};
 				for (const name of ALSO_IN_WORKERS) {
 					assert.ok(name in declared, `${name} is not declared`);
@@ -159,13 +160,13 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 				.map((match) => match[1])
 				.filter((name) => Object.hasOwn(globals.browser, name));
 			assert.ok(workerNames.length > 50, `only ${workerNames.length} names found`);
-			const { languageOptions } = (await eslint.calculateConfigForFile("src/workers/shims.js")) as JsConfig;
+			const { languageOptions } = await configForFile<JsConfig>(eslint, "src/workers/shims.js");
 			const declared = languageOptions?.globals ?? {};
 			assert.deepStrictEqual(workerNames.filter((name) => !(name in declared) || declared[name] === "off"), []);
 		});
 
 		it("uses the worker's own values for globals both scopes have", async () => {
-			const { languageOptions } = (await eslint.calculateConfigForFile("src/workers/shims.js")) as JsConfig;
+			const { languageOptions } = await configForFile<JsConfig>(eslint, "src/workers/shims.js");
 			const declared = languageOptions?.globals ?? {};
 			// A worker's `self` and `postMessage` are writable; a window's are readonly.
 			assert.strictEqual(declared.self, true);
@@ -173,7 +174,7 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 		});
 
 		it("switches off none of the worker's own globals", async () => {
-			const { languageOptions } = (await eslint.calculateConfigForFile("src/workers/shims.js")) as JsConfig;
+			const { languageOptions } = await configForFile<JsConfig>(eslint, "src/workers/shims.js");
 			const declared = languageOptions?.globals ?? {};
 			for (const name of Object.keys(globals.worker)) {
 				assert.notStrictEqual(declared[name], "off", name);
@@ -181,13 +182,13 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 		});
 
 		it("keeps no-undef off for TypeScript worker files", async () => {
-			const { rules = {} } = (await eslint.calculateConfigForFile("src/workers/shims.ts")) as JsConfig;
+			const { rules = {} } = await configForFile<JsConfig>(eslint, "src/workers/shims.ts");
 			assert.strictEqual(getSeverity(rules["no-undef"]), "off");
 		});
 
 		it("leaves the browser and Obsidian globals declared for other files", async () => {
 			for (const filename of NOT_WORKER_FILES) {
-				const { languageOptions } = (await eslint.calculateConfigForFile(filename)) as JsConfig;
+				const { languageOptions } = await configForFile<JsConfig>(eslint, filename);
 				const declared = languageOptions?.globals ?? {};
 				for (const name of NOT_IN_WORKERS) {
 					assert.ok(name in declared, `${name} is not declared in ${filename}`);
@@ -199,7 +200,7 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 
 		it("leaves the window-only rules on for other files", async () => {
 			for (const filename of NOT_WORKER_FILES) {
-				const { rules = {} } = (await eslint.calculateConfigForFile(filename)) as JsConfig;
+				const { rules = {} } = await configForFile<JsConfig>(eslint, filename);
 				assert.strictEqual(getSeverity(rules["obsidianmd/no-global-this"]), "warn", filename);
 				assert.strictEqual(getSeverity(rules["obsidianmd/prefer-window-timers"]), "warn", filename);
 			}
@@ -302,7 +303,7 @@ describe("worker code under another name, with the docs' override", () => {
 	});
 
 	it("switches off the window-only rules", async () => {
-		const { rules = {} } = (await eslint.calculateConfigForFile("src/background/embed.js")) as JsConfig;
+		const { rules = {} } = await configForFile<JsConfig>(eslint, "src/background/embed.js");
 		for (const rule of WINDOW_ONLY_RULES) {
 			assert.strictEqual(getSeverity(rules[rule] ?? "off"), "off", rule);
 		}

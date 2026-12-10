@@ -2,6 +2,7 @@ import assert from "node:assert";
 import fs from "node:fs";
 import { ESLint, type Linter } from "eslint";
 import plugin from "../lib/index.js";
+import { configForFile } from "./configForFile.js";
 
 // `ruleConfigs` are documented as the obsidianmd rules of the recommended
 // config, split by whether they need type information. docs/configuration.md
@@ -16,8 +17,8 @@ async function rulesFor(filename: string, extra: Linter.Config[] = []): Promise<
 		overrideConfigFile: true,
 		overrideConfig: [...plugin.configs.recommended, ...extra],
 	});
-	// calculateConfigForFile() is typed any; it lists only the rules configured.
-	const config = (await eslint.calculateConfigForFile(filename)) as { rules?: Record<string, Linter.RuleEntry> };
+	// The calculated config lists only the rules configured.
+	const config = await configForFile<{ rules?: Record<string, Linter.RuleEntry> }>(eslint, filename);
 	return config.rules ?? {};
 }
 

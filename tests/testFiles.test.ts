@@ -1,6 +1,7 @@
 import assert from "node:assert";
-import { ESLint, type Linter } from "eslint";
+import { ESLint } from "eslint";
 import plugin from "../lib/index.js";
+import { configForFile } from "./configForFile.js";
 
 // Tests run in Node or a DOM emulation, not inside Obsidian, so the recommended
 // config switches off the rules about code that runs in Obsidian for them. In
@@ -154,14 +155,14 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 
 		for (const filename of [...TEST_FILES, ...TOOLING_FILES]) {
 			it(`switches off the Obsidian-runtime rules for ${filename}`, async () => {
-				const { rules = {} } = (await eslint.calculateConfigForFile(filename)) as Linter.Config;
+				const { rules = {} } = await configForFile(eslint, filename);
 				for (const rule of Object.keys(OBSIDIAN_RUNTIME_RULES)) {
 					assert.strictEqual(getSeverity(rules[rule] ?? "off"), "off", rule);
 				}
 			});
 
 			it(`keeps the security rules, and no-new-func without no-console, for ${filename}`, async () => {
-				const { rules = {} } = (await eslint.calculateConfigForFile(filename)) as Linter.Config;
+				const { rules = {} } = await configForFile(eslint, filename);
 				for (const [rule, severity] of Object.entries(STILL_ENFORCED)) {
 					assert.strictEqual(getSeverity(rules[rule]), severity, rule);
 				}
@@ -175,14 +176,14 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 		// same options.
 		for (const extension of ["ts", "cts", "mts", "tsx", "js", "cjs", "mjs", "jsx"]) {
 			it(`leaves out exactly the Obsidian-runtime rules for .${extension} test and tooling files`, async () => {
-				const { rules: plain = {} } = (await eslint.calculateConfigForFile(`src/main.${extension}`)) as Linter.Config;
+				const { rules: plain = {} } = await configForFile(eslint, `src/main.${extension}`);
 				const [severity, customMessages] = plain[CUSTOM_MESSAGE] as [unknown, Record<string, unknown>];
 				const expected = {
 					...Object.fromEntries(Object.entries(plain).filter(([rule]) => !(rule in OBSIDIAN_RUNTIME_RULES))),
 					[CUSTOM_MESSAGE]: [severity, { "no-new-func": customMessages["no-new-func"] }],
 				};
 				for (const filename of [`src/main.test.${extension}`, `tests/helpers.${extension}`, `scripts/build.${extension}`]) {
-					const { rules = {} } = (await eslint.calculateConfigForFile(filename)) as Linter.Config;
+					const { rules = {} } = await configForFile(eslint, filename);
 					assert.deepStrictEqual(rules, expected, filename);
 				}
 			});
@@ -190,14 +191,14 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 
 		it("gives other files rule-custom-message with no-console and no-new-func", async () => {
 			for (const filename of [...NOT_TEST_FILES, "src/indexer.worker.ts"]) {
-				const { rules = {} } = (await eslint.calculateConfigForFile(filename)) as Linter.Config;
+				const { rules = {} } = await configForFile(eslint, filename);
 				assert.deepStrictEqual(Object.keys((rules[CUSTOM_MESSAGE] as unknown[])[1] as object).sort(), ["no-console", "no-new-func"], filename);
 			}
 		});
 
 		it("leaves the Obsidian-runtime rules on for other files", async () => {
 			for (const filename of NOT_TEST_FILES) {
-				const { rules = {} } = (await eslint.calculateConfigForFile(filename)) as Linter.Config;
+				const { rules = {} } = await configForFile(eslint, filename);
 				for (const [rule, severity] of Object.entries(OBSIDIAN_RUNTIME_RULES)) {
 					// no-tfile-tfolder-cast, no-unsupported-api, prefer-create-el and
 					// prefer-instanceof need type information.
@@ -208,7 +209,7 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 		});
 
 		it("keeps the rules that are not window-only for worker files", async () => {
-			const { rules = {} } = (await eslint.calculateConfigForFile("src/indexer.worker.ts")) as Linter.Config;
+			const { rules = {} } = await configForFile(eslint, "src/indexer.worker.ts");
 			assert.strictEqual(getSeverity(rules["obsidianmd/no-nodejs-modules"]), "warn");
 			assert.strictEqual(getSeverity(rules["obsidianmd/no-unsupported-api"]), "error");
 			assert.strictEqual(getSeverity(rules["obsidianmd/regex-lookbehind"]), "error");

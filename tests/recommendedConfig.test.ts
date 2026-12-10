@@ -8,13 +8,14 @@ import { builtinRules } from "eslint/use-at-your-own-risk";
 import tseslint from "typescript-eslint";
 import plugin from "../lib/index.js";
 import { PlainTextLanguage } from "../lib/plainTextLanguage.js";
+import { configForFile } from "./configForFile.js";
 
 async function rulesFor(configName: keyof typeof plugin.configs, filename: string): Promise<Record<string, unknown>> {
 	const eslint = new ESLint({
 		overrideConfigFile: true,
 		overrideConfig: plugin.configs[configName],
 	});
-	const cfg = (await eslint.calculateConfigForFile(filename)) as Linter.Config;
+	const cfg = await configForFile(eslint, filename);
 	return cfg.rules ?? {};
 }
 
@@ -684,7 +685,7 @@ describe("English JSON locale files", () => {
 				overrideConfigFile: true,
 				overrideConfig: plugin.configs.recommendedWithLocalesEn,
 			});
-			const config = (await eslint.calculateConfigForFile(filePath)) as Linter.Config;
+			const config = await configForFile(eslint, filePath);
 			assert.strictEqual(config.language, json.languages.json);
 			assert.strictEqual(
 				getSeverity(config.rules?.["obsidianmd/ui/sentence-case-json"]),
@@ -904,9 +905,9 @@ describe("require() in plugin code", () => {
 		describe(filePath, () => {
 			it("no-require-imports is off and require is a readonly global", async () => {
 				const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: plugin.configs.recommended });
-				const config = (await eslint.calculateConfigForFile(filePath)) as Linter.Config & {
+				const config = await configForFile<Linter.Config & {
 					languageOptions?: Linter.LanguageOptions;
-				};
+				}>(eslint, filePath);
 				assert.strictEqual(getSeverity(config.rules?.["@typescript-eslint/no-require-imports"]), "off");
 				assert.strictEqual(config.languageOptions?.globals?.require, "readonly");
 			});
@@ -1165,7 +1166,7 @@ describe("plugin object", () => {
 					},
 				],
 			});
-			const rules = ((await eslint.calculateConfigForFile(filename)) as Linter.Config).rules ?? {};
+			const rules = (await configForFile(eslint, filename)).rules ?? {};
 			assert.deepStrictEqual(
 				["depend/ban-dependencies", "noUnsanitizedPlugin/method"].map(rule => getSeverity(rules[rule])),
 				["warn", "warn"]

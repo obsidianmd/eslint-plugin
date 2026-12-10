@@ -1,14 +1,13 @@
-import { Linter, RuleTester } from "eslint";
+import { RuleTester } from "eslint";
 import { builtinRules } from "eslint/use-at-your-own-risk";
 import type { Rule } from "eslint";
 import globals from "globals";
 import { restrictedGlobalsOptions } from "../lib/ruleOptions.js";
 
-// ESLint 10 gave some core rules suggestions that ESLint 9's lack, and
-// RuleTester wants them listed exactly when a rule gives them.
-const ESLINT_MAJOR = Number(Linter.version.split(".")[0]);
-function suggestionsSinceEslint10(suggestions: RuleTester.SuggestionOutput[]): { suggestions?: RuleTester.SuggestionOutput[] } {
-    return ESLINT_MAJOR >= 10 ? { suggestions } : {};
+// Newer ESLint versions gave some core rules suggestions that older ones lack,
+// and RuleTester wants them listed exactly when a rule gives them.
+function suggestionsIfGiven(name: TestedBuiltinRule, suggestions: RuleTester.SuggestionOutput[]): { suggestions?: RuleTester.SuggestionOutput[] } {
+    return getBuiltinRule(name).meta?.hasSuggestions ? { suggestions } : {};
 }
 
 const ruleTester = new RuleTester();
@@ -137,7 +136,7 @@ function testJsConfigsRecommendedRules(): void {
                 code: "if (x === -0) {}",
                 errors: [{
                     messageId: "unexpected",
-                    ...suggestionsSinceEslint10([
+                    ...suggestionsIfGiven("no-compare-neg-zero", [
                         { messageId: "suggestRemoveMinus", output: "if (x === 0) {}" },
                         { messageId: "suggestObjectIs", output: "if (Object.is(x, -0)) {}" },
                     ]),
@@ -574,7 +573,12 @@ function testJsConfigsRecommendedRules(): void {
             {
                 name: "new Symbol() is forbidden",
                 code: "const s = new Symbol('foo');",
-                errors: [{ messageId: "noNewNonconstructor" }],
+                errors: [{
+                    messageId: "noNewNonconstructor",
+                    ...suggestionsIfGiven("no-new-native-nonconstructor", [
+                        { messageId: "removeNew", output: "const s = Symbol('foo');" },
+                    ]),
+                }],
             },
         ],
     });
@@ -866,7 +870,7 @@ function testJsConfigsRecommendedRules(): void {
                 code: "class A { #x = 1; }",
                 errors: [{
                     messageId: "unusedPrivateClassMember",
-                    ...suggestionsSinceEslint10([
+                    ...suggestionsIfGiven("no-unused-private-class-members", [
                         { messageId: "removeUnusedPrivateClassMember", output: "class A { }" },
                     ]),
                 }],

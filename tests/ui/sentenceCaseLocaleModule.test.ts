@@ -6,6 +6,7 @@ import parser, { parse } from "@typescript-eslint/parser";
 import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 import rule from "../../lib/rules/ui/sentenceCaseLocaleModule.js";
 import { typedRuleTesterConfig } from "../mocha-setup.js";
+import { configForFile } from "../configForFile.js";
 import type { RuleTesterConfig } from "@typescript-eslint/rule-tester";
 
 const localeModuleRuleTesterConfig: RuleTesterConfig = {
@@ -375,8 +376,7 @@ describe("ui-sentence-case-locale-module message", () => {
 describe("sentence-case-locale-module in recommendedWithLocalesEn", () => {
     const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: plugin.configs.recommendedWithLocalesEn });
     const severityFor = async (file: string) =>
-        // calculateConfigForFile() is typed any; it gives undefined for a file no config matches.
-        ((await eslint.calculateConfigForFile(file)) as { rules?: Record<string, unknown[]> } | undefined)?.rules?.[
+        (await configForFile<{ rules?: Record<string, unknown[]> } | undefined>(eslint, file))?.rules?.[
             "obsidianmd/ui/sentence-case-locale-module"
         ]?.[0];
 
