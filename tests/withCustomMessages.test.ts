@@ -6,6 +6,7 @@ import tseslint from "typescript-eslint";
 import { ESLint, Linter, type Rule } from "eslint";
 import { builtinRules } from "eslint/use-at-your-own-risk";
 import plugin from "../lib/index.js";
+import { configForFile } from "./configForFile.js";
 
 const { withCustomMessages } = plugin;
 
@@ -272,7 +273,7 @@ describe("withCustomMessages", () => {
                 rules: { "custom/wrapped": ["error", { allow: ["warn"] }] },
             }],
         });
-        const config = await eslint.calculateConfigForFile("file.js") as Linter.Config;
+        const config = await configForFile(eslint, "file.js");
         const printed = JSON.parse(JSON.stringify(config)) as { plugins: string[]; rules: Record<string, unknown> };
         assert.ok(printed.plugins.includes("custom"));
         assert.deepStrictEqual(printed.rules["custom/wrapped"], [2, { allow: ["warn"] }]);

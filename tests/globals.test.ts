@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { ESLint, type Linter } from "eslint";
 import plugin from "../lib/index.js";
+import { configForFile } from "./configForFile.js";
 
 // The globals the recommended config declares, checked through the config
 // itself: no-undef runs on JavaScript files (it is off for TypeScript, where
@@ -32,7 +33,7 @@ const OBSIDIAN_GLOBALS = [
 const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: plugin.configs.recommended });
 
 async function declaredGlobals(filePath: string): Promise<Linter.Globals> {
-    const config = await eslint.calculateConfigForFile(filePath) as Linter.Config;
+    const config = await configForFile(eslint, filePath);
     return (config.languageOptions?.globals ?? {}) as Linter.Globals;
 }
 
@@ -115,7 +116,7 @@ describe("globals in the recommended config", () => {
 
     it("gives no other language the Node globals, as for an English locale file under test/", async () => {
         const withLocales = new ESLint({ overrideConfigFile: true, overrideConfig: plugin.configs.recommendedWithLocalesEn });
-        const config = await withLocales.calculateConfigForFile("test/locales/en.json") as Linter.Config;
+        const config = await configForFile(withLocales, "test/locales/en.json");
         assert.ok(!("process" in ((config.languageOptions?.globals ?? {}) as Linter.Globals)));
         const [result] = await withLocales.lintText('{ "greeting": "Hello" }\n', { filePath: "test/locales/en.json" });
         assert.deepStrictEqual(result.messages, []);

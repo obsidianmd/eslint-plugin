@@ -6,6 +6,7 @@ import plugin from "../../lib/index.js";
 import sentenceCaseJson from "../../lib/rules/ui/sentenceCaseJson.js";
 import sentenceCaseLocaleModule from "../../lib/rules/ui/sentenceCaseLocaleModule.js";
 import { isEnglishLocalePath } from "../../lib/rules/ui/sentenceCaseUtil.js";
+import { configForFile } from "../configForFile.js";
 
 // The locale rules check the path of the file themselves, and
 // recommendedWithLocalesEn picks the files to run them on with globs. The two
@@ -44,9 +45,8 @@ const MODULE_EXTENSIONS = ["ts", "js", "cjs", "mjs"];
 
 const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: plugin.configs.recommendedWithLocalesEn });
 
-// calculateConfigForFile() is typed any; it gives undefined for a file no config matches.
 async function configFor(path: string): Promise<Linter.Config | undefined> {
-    return await eslint.calculateConfigForFile(path) as Linter.Config | undefined;
+    return await configForFile<Linter.Config | undefined>(eslint, path);
 }
 
 async function runsOn(path: string, ruleId: string): Promise<boolean> {

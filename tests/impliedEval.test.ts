@@ -1,6 +1,7 @@
 import assert from "node:assert";
-import { ESLint, type Linter } from "eslint";
+import { ESLint } from "eslint";
 import plugin from "../lib/index.js";
+import { configForFile } from "./configForFile.js";
 
 // Implied eval is reported once per file. In TypeScript files
 // @typescript-eslint/no-implied-eval (from recommendedTypeChecked) reports it,
@@ -46,7 +47,7 @@ for (const configName of ["recommended", "recommendedWithLocalesEn"] as const) {
 
         async function severities(filePath: string): Promise<(string | undefined)[]> {
             const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: plugin.configs[configName] });
-            const config = (await eslint.calculateConfigForFile(filePath)) as Linter.Config;
+            const config = await configForFile(eslint, filePath);
             const rules = config.rules ?? {};
             return IMPLIED_EVAL_RULES.map((rule) => {
                 const entry = rules[rule];

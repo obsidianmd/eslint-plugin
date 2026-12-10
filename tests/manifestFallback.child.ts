@@ -3,6 +3,7 @@
 // describing how the plugin read that manifest.
 import { ESLint, Linter } from "eslint";
 import plugin from "../lib/index.js";
+import { configForFile } from "./configForFile.js";
 
 function reports(ruleId: string, ruleEntry: Linter.RuleEntry, code: string): number {
     const messages = new Linter().verify(code, [
@@ -23,8 +24,7 @@ async function recommendedFor(filename: string): Promise<Linter.Config> {
         overrideConfigFile: true,
         overrideConfig: plugin.configs.recommended,
     });
-    // calculateConfigForFile() is typed any.
-    return (await eslint.calculateConfigForFile(filename)) as Linter.Config;
+    return await configForFile(eslint, filename);
 }
 
 function declaresGlobal(config: Linter.Config, name: string): boolean {
