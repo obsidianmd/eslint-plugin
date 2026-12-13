@@ -1,0 +1,17 @@
+name: "CLA pull request"
+
+# Only signals cla.yml, through workflow_run, that a pull request was opened or
+# pushed to. A pull_request run uses the pull request's own copy of this file,
+# so it decides nothing and gets no token; cla.yml sets the CLA status from the
+# default branch.
+on:
+    pull_request:
+        types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+    signal:
+        runs-on: ubuntu-latest
+        steps:
+            - run: echo "cla.yml checks the commit authors of this pull request."
