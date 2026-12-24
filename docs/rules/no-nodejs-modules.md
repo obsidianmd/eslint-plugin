@@ -34,11 +34,11 @@ a block: an early exit guards the rest of its own case, but not the cases after 
 can enter directly:
 
 ```ts
-if (Platform.isDesktopApp) {
-  const { readFile } = await import("node:fs/promises");
+if (Platform.isDesktop) {
+  const { readFile } = require("node:fs/promises");
 }
 
-const cpus = Platform.isMobileApp ? 1 : require("os").cpus().length;
+const cpus = Platform.isMobile ? 1 : require("os").cpus().length;
 
 function startServer() {
   if (Platform.isMobile || !settings.enabled) return;
@@ -52,18 +52,38 @@ body runs. Nor does it guard a function declaration after it unless it is the bl
 since the declaration is hoisted and the statements before the early exit can call it.
 `Platform["isDesktop"]` is the same check as `Platform.isDesktop`, but `Platform[key]` is not.
 
+Prefer `Platform.isDesktop` to `Platform.isDesktopApp`. Under mobile emulation
+(`app.emulateMobile(true)`), `Platform.isDesktop` is `false` but `Platform.isDesktopApp` stays
+`true`, and `require()` returns `null` for a Node.js module.
+
+Prefer `require()` to `import()`. The rule accepts a guarded `import()`, but it only works if your
+bundler turns it into a `require()`. With the sample plugin's settings (`format: "cjs"`,
+`target: "es2021"`), esbuild leaves `import("fs")` as it is, and Obsidian cannot resolve it, even on
+desktop: `Failed to resolve module specifier 'fs'`.
+
 Also guarded, since they cannot fail on mobile:
 
-- a `require()` inside the block of a `try` that has a `catch`, outside any function defined in that
-  block, and an `import()` there that is awaited, as in `try { fs = await import("fs"); } catch { … }`:
-  where Node.js is missing, the `catch` runs. An `import()` that is not awaited rejects after the
-  `try` has finished, so it is still reported, and so is one in a `try` whose `catch` always throws,
-  as in `catch (e) { throw e; }` or `catch (e) { console.error(e); throw new Error(…); }`, which
-  hands the failure on. A `catch` that may return, `break` or `continue` before it throws, as in
-  `if (!strict) return null; throw e;`, still guards;
+- a call in the block of a `try` whose `catch` runs on mobile, outside any function defined in that
+  block:
+  - a `require()` whose module the block also uses, as in
+    `try { const fs = require("fs"); fs.readFileSync(path); } catch { … }`,
+    `try { return require("os").cpus(); } catch { … }` or
+    `try { const { exec } = require("child_process"); … } catch { … }`. On mobile, `require()` does
+    not throw for a Node.js module: it returns `undefined`, and using that throws. So
+    `try { fs = require("fs"); } catch { fs = null; }` is reported: the `catch` never runs, and
+    `fs` is `undefined` after it;
+  - `window.require()`, which throws on mobile, where `window` has no `require`;
+  - an `import()` that is awaited, as in `try { fs = await import("fs"); } catch { … }`. One that is
+    not awaited rejects after the `try` has finished, so it is still reported.
+
+  A `catch` that always throws, as in `catch (e) { throw e; }` or
+  `catch (e) { console.error(e); throw new Error(…); }`, hands the failure on and does not guard. One
+  that may return, `break` or `continue` before it throws, as in
+  `if (!strict) return null; throw e;`, does;
 - an optional call on the global object, `window.require?.("fs")`, which calls `require()` only
   where the global object has it, as only the desktop app does. A bare `require?.("fs")` is still
-  reported: the bundle's own `require` exists on mobile too, and throws there for a Node.js module.
+  reported: the `require` that Obsidian passes to a plugin exists on mobile too, and returns
+  `undefined` there for a Node.js module.
 
 Not reported: imports in a declaration file (`.d.ts`, `.d.mts`, `.d.cts`), which only describe
 types and never run; modules that are not built into Node.js, such as `window.require("electron")`; a

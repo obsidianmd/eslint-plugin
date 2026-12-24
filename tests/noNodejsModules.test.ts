@@ -390,11 +390,61 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
             `,
         },
         {
+            name: "require() in a try block that uses the module there is guarded: undefined throws on mobile",
+            code: `
+                export function read(path: string) {
+                    try {
+                        const fs = require("fs") as typeof import("fs");
+                        return fs.readFileSync(path);
+                    } catch {
+                        return null;
+                    }
+                }
+                export function cpus() {
+                    try {
+                        return require("os").cpus();
+                    } catch {
+                        return [];
+                    }
+                }
+                export function emitter() {
+                    let EventEmitter;
+                    let join;
+                    try {
+                        EventEmitter = require("events");
+                        ({ join } = require("path"));
+                        return [new EventEmitter(), join];
+                    } catch {
+                        return null;
+                    }
+                }
+                export function check() {
+                    try {
+                        const assert = require("assert")!;
+                        assert(true);
+                    } catch {
+                        console.log("mobile");
+                    }
+                }
+            `,
+        },
+        {
+            name: "window.require() in a try block is guarded, whatever happens to the module: it throws on mobile",
+            code: `
+                let fs;
+                try {
+                    fs = window.require("fs");
+                } catch {
+                    fs = null;
+                }
+            `,
+        },
+        {
             name: "a catch that handles the failure before or instead of throwing is a guard",
             code: `
                 export function load(strict: boolean) {
                     try {
-                        return require("fs");
+                        return require("fs").promises;
                     } catch (e) {
                         if (!strict) {
                             return null;
@@ -404,7 +454,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
                 }
                 export function open() {
                     try {
-                        return require("path");
+                        return require("path").sep;
                     } catch (e) {
                         if (e instanceof TypeError) throw e;
                         return undefined;
@@ -412,7 +462,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
                 }
                 export function run() {
                     try {
-                        return require("os");
+                        return require("os").EOL;
                     } catch (e) {
                         const report = () => { return e; };
                         console.warn(report());
@@ -808,7 +858,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
             ],
         },
         {
-            name: "a bare optional call of require is not guarded: the bundle's require exists on mobile",
+            name: "a bare optional call of require is not guarded: a plugin's require exists on mobile",
             code: `
                 const path = require?.("path");
                 const fs = require?.("node:fs");
@@ -819,11 +869,44 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
             ],
         },
         {
+            name: "a try block that only loads the module with require() is not a guard: nothing throws on mobile",
+            code: `
+                let fs;
+                try {
+                    fs = require("fs");
+                } catch {
+                    fs = null;
+                }
+                fs.readFileSync("a");
+                export function load() {
+                    try {
+                        return require("path");
+                    } catch {
+                        return null;
+                    }
+                }
+                export function start() {
+                    try {
+                        const os = require("os");
+                        os?.cpus();
+                        setTimeout(() => os.cpus(), 0);
+                    } catch {
+                        console.log("mobile");
+                    }
+                }
+            `,
+            errors: [
+                { messageId: "noNodejs", data: { module: "fs" } },
+                { messageId: "noNodejs", data: { module: "path" } },
+                { messageId: "noNodejs", data: { module: "os" } },
+            ],
+        },
+        {
             name: "a catch that always throws is not a guard",
             code: `
                 export function load() {
                     try {
-                        return require("fs");
+                        return require("fs").promises;
                     } catch (e) {
                         throw e;
                     }
@@ -846,8 +929,8 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
             name: "try without a catch, a call in a function defined in the try, and an import() not awaited there are not guarded",
             code: `
                 async function load() {
-                    try { require('fs'); } finally { console.log('done'); }
-                    try { setTimeout(() => require('path'), 0); } catch { console.log('mobile'); }
+                    try { require('fs').promises; } finally { console.log('done'); }
+                    try { setTimeout(() => require('path').sep, 0); } catch { console.log('mobile'); }
                     try { void import('os').then((os) => os.cpus()); } catch { console.log('mobile'); }
                     try {} catch { require('crypto'); }
                 }

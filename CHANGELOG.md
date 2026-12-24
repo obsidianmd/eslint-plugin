@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `no-nodejs-modules` advises a `require()` guarded by `Platform.isDesktop`, and no longer a dynamic `import()`. A guarded `import()` is still accepted, but esbuild with the sample plugin's settings leaves it as it is, and Obsidian cannot resolve `import("fs")`, even on desktop.
+
+### Fixed
+
+- `no-nodejs-modules` reports a `require()` in a `try` block that does not use the module there, as in `try { fs = require("fs"); } catch { fs = null; }`. On mobile, `require()` returns `undefined` for a Node.js module instead of throwing, so the `catch` never runs and `fs` is `undefined` after it. Where the block uses the module, as in `const fs = require("fs"); fs.readFileSync(path);`, using `undefined` throws, and it still counts as guarded.
+
 ## [0.6.0] - 2026-11-14
 
 Fixes found by linting the community plugins, about 10,300, with 0.5.1. The number of findings
