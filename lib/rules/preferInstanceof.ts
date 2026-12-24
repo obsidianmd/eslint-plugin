@@ -120,6 +120,10 @@ const EQUALITY_OPERATORS = new Set(["===", "!==", "==", "!="]);
 const POPOUT_SINCE = API_SINCE.activeWindow;
 const INSTANCE_OF_SINCE = API_SINCE["Node.instanceOf"];
 
+// From 1.16.0 `instanceof` works across windows for node and event classes,
+// and instanceOf() is deprecated.
+const CROSS_WINDOW_INSTANCEOF_SINCE = "1.16.0";
+
 const SINCE_MESSAGE = " (needs Obsidian {{since}} or later)";
 
 // Each suggestion's message, ending in a period, and the same message saying
@@ -171,6 +175,9 @@ export default ruleCreator<MinAppVersionOptions, SuggestionId | `${SuggestionId}
         const minAppVersion = context.options[0]?.minAppVersion;
         // Without popout windows, there is no other window to check against.
         if (supportsVersion(minAppVersion, POPOUT_SINCE) === false) {
+            return {};
+        }
+        if (supportsVersion(minAppVersion, CROSS_WINDOW_INSTANCEOF_SINCE) === true) {
             return {};
         }
         // false: reported without a fix or a suggestion, as instanceOf() and

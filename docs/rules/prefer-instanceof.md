@@ -16,9 +16,10 @@
 such as an `HTMLElement` or a `MouseEvent`, recognised by type. Only the DOM's own `Node` and
 `UIEvent`, from TypeScript's `lib.dom.d.ts`, count: another type of the same name, such as React's
 synthetic `React.MouseEvent` (which extends a `UIEvent` of React's) or a syntax tree's `Node`, has no
-`instanceOf()` and is not reported. Every window has its own
-constructors, so an element from a popout window is not `instanceof HTMLElement` of the main window.
-Obsidian's `instanceOf()` checks across windows:
+`instanceOf()` and is not reported. Before Obsidian 1.16.0, an element from a popout window is not
+`instanceof HTMLElement` of the main window, since every window has its own constructors.
+Obsidian's `instanceOf()` checks across windows. From 1.16.0 plain `instanceof` does too, so a plugin
+that requires 1.16.0 or later gets no reports; see [Minimum app version](#minimum-app-version).
 
 ```ts
 if (target instanceof HTMLElement) {} // reported
@@ -141,6 +142,8 @@ the 0.15.3 typings. By the plugin's minimum app version (the `minAppVersion` opt
 - below 0.15.0, there is only one window, so nothing is reported;
 - from 0.15.0 to below 0.15.3, a check is reported without a fix or a suggestion, as the
   replacement does not exist yet on the oldest versions the plugin supports;
+- from 1.16.0, nothing is reported: `instanceof` works across windows for node and event classes,
+  and `instanceOf()` is deprecated in its favour;
 - where no version is known (no option and no `manifest.json` `minAppVersion`, or the one that
   applies is not a version, such as `latest`), the fix is applied as before, and a suggestion says
   that it needs Obsidian 0.15.3.
