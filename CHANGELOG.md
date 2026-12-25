@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The README explains how to check a plugin before submitting it to the community directory: the `lint` script, what makes it fail, and which tools cover the checks ESLint cannot do ([#303](https://github.com/obsidianmd/eslint-plugin/pull/303)).
+
 ## [0.6.0] - 2026-11-14
 
 Fixes found by linting the community plugins, about 10,300, with 0.5.1. The number of findings

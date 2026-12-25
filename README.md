@@ -83,6 +83,31 @@ For advanced usage, see the [configuration guide](docs/configuration.md):
 
 To give another plugin's rule a message of your own, wrap it with [`obsidianmd.withCustomMessages()`](docs/rules/rule-custom-message.md#wrapping-a-plugins-rule).
 
+## Checking your plugin before you submit it
+
+The [community directory](https://community.obsidian.md) lints your source with this plugin when it reviews your plugin, so you can find most of those problems yourself first. Add a `lint` script to your `package.json` if it has none; plugins created from the sample plugin have it:
+
+```json
+{
+  "scripts": {
+    "lint": "eslint ."
+  }
+}
+```
+
+Then run it from the project root:
+
+```sh
+npm run lint
+```
+
+It fails if there is an error, and passes if there are only warnings. To fail on warnings too, run `npx eslint . --max-warnings 0`. To apply the automatic fixes, run `npx eslint . --fix` and check what it changed.
+
+A clean run does not guarantee a clean review. The directory [ignores some files and uses its own severities](docs/configuration.md#community-plugin-scanner-configuration), and it checks things ESLint does not see, such as the files attached to your release and whether they match your source. Two more tools help with those:
+
+- The [Obsidian Workflows](https://github.com/obsidianmd/obsidian-workflows) GitHub Action checks your manifest, README and license, and builds the plugin. It can also check your release assets and draft the release. It reports a failing `lint` script only as a warning, so keep `npm run lint` as a CI step of its own.
+- **Review branch**, on your plugin's page in the directory, runs the directory's own scan on a branch, tag or commit before you release it. See [Manage your plugin or theme](https://docs.obsidian.md/community-directory/manage-entry).
+
 ## Configurations
 
 <!-- begin auto-generated configs list -->
