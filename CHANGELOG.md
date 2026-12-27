@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `prefer-instanceof` reports nothing when the plugin's `minAppVersion` is 1.16.0 or later. From that version `instanceof` works across windows for node and event classes, and `instanceOf()` is deprecated, so `@typescript-eslint/no-deprecated` reported the replacement the rule asked for.
+- `prefer-instanceof` reports nothing when the plugin's `minAppVersion` is 1.16.0 or later. From that version `instanceof` works across windows for node and event classes, and `instanceOf()` is deprecated, so `@typescript-eslint/no-deprecated` reported the replacement the rule asked for ([#305](https://github.com/obsidianmd/eslint-plugin/pull/305)).
 
 ## [0.6.0] - 2026-11-14
 
