@@ -11,14 +11,14 @@
 Unless the code is desktop-only (see `isDesktopOnly` below), a Node.js built-in module, with or
 without the `node:` prefix and including subpaths such as `fs/promises`, loaded through:
 
-- a static `import`, including a side-effect `import "fs"` and TypeScript's
-  `import fs = require("fs")`, or a re-export (`export … from "fs"`), since these load the module
-  wherever the file runs and cannot be guarded;
+- a static `import`, including a side-effect `import "node:fs"` and TypeScript's
+  `import fs = require("node:fs")`, or a re-export (`export … from "node:fs"`), since these load the
+  module wherever the file runs and cannot be guarded;
 - a dynamic `import()` or a `require()` that a platform check does not guard, including
   `require()` read from the global object: `window.require()`, `globalThis.require()`,
   `self.require()`, `global.require()` and `activeWindow.require()`, also through a type assertion
-  or `!`, such as `(window as any).require("fs")`. On desktop, Electron puts Node's `require()` on
-  the window, so these load the module just as a bare `require()` does.
+  or `!`, such as `(window as any).require("node:fs")`. On desktop, Electron puts Node's `require()`
+  on the window, so these load the module just as a bare `require()` does.
 
 A platform check is one that is true only in the desktop app, where Node.js is available:
 `Platform.isDesktop`, `Platform.isDesktopApp`, `!Platform.isMobile` or `!Platform.isMobileApp`.
@@ -38,18 +38,19 @@ if (Platform.isDesktop) {
   const { readFile } = require("node:fs/promises");
 }
 
-const cpus = Platform.isMobile ? 1 : require("os").cpus().length;
+const cpus = Platform.isMobile ? 1 : require("node:os").cpus().length;
 
 function startServer() {
   if (Platform.isMobile || !settings.enabled) return;
-  const http = require("http");
+  const http = require("node:http");
 }
 ```
 
 An early exit does not guard the function's default parameter values, also those inside a
-destructuring pattern, as in `function load(fs = require("fs")) { … }`: they are evaluated before the
-body runs. Nor does it guard a function declaration after it unless it is the block's first statement,
-since the declaration is hoisted and the statements before the early exit can call it.
+destructuring pattern, as in `function load(fs = require("node:fs")) { … }`: they are evaluated
+before the body runs. Nor does it guard a function declaration after it unless it is the block's
+first statement, since the declaration is hoisted and the statements before the early exit can call
+it.
 `Platform["isDesktop"]` is the same check as `Platform.isDesktop`, but `Platform[key]` is not.
 
 Prefer `Platform.isDesktop` to `Platform.isDesktopApp`. Under mobile emulation
@@ -57,32 +58,36 @@ Prefer `Platform.isDesktop` to `Platform.isDesktopApp`. Under mobile emulation
 `true`, and `require()` returns `null` for a Node.js module.
 
 Prefer `require()` to `import()`. The rule accepts a guarded `import()`, but it only works if your
-bundler turns it into a `require()`. With the sample plugin's settings (`format: "cjs"`,
-`target: "es2021"`), esbuild leaves `import("fs")` as it is, and Obsidian cannot resolve it, even on
-desktop: `Failed to resolve module specifier 'fs'`.
+bundler turns it into a `require()`. With the sample plugin's `format: "cjs"` and
+`target: "es2021"`, esbuild leaves `import("node:fs")` as it is, and Obsidian cannot load it, even
+on desktop: `Failed to fetch dynamically imported module: node:fs`.
+
+With esbuild, a module name with the `node:` prefix needs `"node:*"` in the `external` option.
+Node's `builtinModules` lists most modules only without the prefix, so with that list alone the
+build stops: `Could not resolve "node:fs"`.
 
 Also guarded, since they cannot fail on mobile:
 
 - a call in the block of a `try` whose `catch` runs on mobile, outside any function defined in that
   block:
   - a `require()` whose module the block also uses, as in
-    `try { const fs = require("fs"); fs.readFileSync(path); } catch { … }`,
-    `try { return require("os").cpus(); } catch { … }` or
-    `try { const { exec } = require("child_process"); … } catch { … }`. On mobile, `require()` does
-    not throw for a Node.js module: it returns `undefined`, and using that throws. So
-    `try { fs = require("fs"); } catch { fs = null; }` is reported: the `catch` never runs, and
+    `try { const fs = require("node:fs"); fs.readFileSync(path); } catch { … }`,
+    `try { return require("node:os").cpus(); } catch { … }` or
+    `try { const { exec } = require("node:child_process"); … } catch { … }`. On mobile, `require()`
+    does not throw for a Node.js module: it returns `undefined`, and using that throws. So
+    `try { fs = require("node:fs"); } catch { fs = null; }` is reported: the `catch` never runs, and
     `fs` is `undefined` after it;
   - `window.require()`, which throws on mobile, where `window` has no `require`;
-  - an `import()` that is awaited, as in `try { fs = await import("fs"); } catch { … }`. One that is
-    not awaited rejects after the `try` has finished, so it is still reported.
+  - an `import()` that is awaited, as in `try { fs = await import("node:fs"); } catch { … }`. One
+    that is not awaited rejects after the `try` has finished, so it is still reported.
 
   A `catch` that always throws, as in `catch (e) { throw e; }` or
   `catch (e) { console.error(e); throw new Error(…); }`, hands the failure on and does not guard. One
   that may return, `break` or `continue` before it throws, as in
   `if (!strict) return null; throw e;`, does;
-- an optional call on the global object, `window.require?.("fs")`, which calls `require()` only
-  where the global object has it, as only the desktop app does. A bare `require?.("fs")` is still
-  reported: the `require` that Obsidian passes to a plugin exists on mobile too, and returns
+- an optional call on the global object, `window.require?.("node:fs")`, which calls `require()` only
+  where the global object has it, as only the desktop app does. A bare `require?.("node:fs")` is
+  still reported: the `require` that Obsidian passes to a plugin exists on mobile too, and returns
   `undefined` there for a Node.js module.
 
 Not reported: imports in a declaration file (`.d.ts`, `.d.mts`, `.d.cts`), which only describe

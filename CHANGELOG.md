@@ -9,11 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `no-nodejs-modules` advises a `require()` guarded by `Platform.isDesktop`, and no longer a dynamic `import()`. A guarded `import()` is still accepted, but esbuild with the sample plugin's settings leaves it as it is, and Obsidian cannot resolve `import("fs")`, even on desktop ([#304](https://github.com/obsidianmd/eslint-plugin/pull/304)).
+- `no-nodejs-modules` advises a `require()` guarded by `Platform.isDesktop`, and no longer a dynamic `import()`. A guarded `import()` is still accepted, but esbuild with the sample plugin's `format: "cjs"` leaves it as it is, and Obsidian cannot load `import("node:fs")`, even on desktop. The docs name modules with the `node:` prefix, and say that esbuild needs `"node:*"` in `external` for it ([#304](https://github.com/obsidianmd/eslint-plugin/pull/304)).
 
 ### Fixed
 
-- `no-nodejs-modules` reports a `require()` in a `try` block that does not use the module there, as in `try { fs = require("fs"); } catch { fs = null; }`. On mobile, `require()` returns `undefined` for a Node.js module instead of throwing, so the `catch` never runs and `fs` is `undefined` after it. Where the block uses the module, as in `const fs = require("fs"); fs.readFileSync(path);`, using `undefined` throws, and it still counts as guarded ([#304](https://github.com/obsidianmd/eslint-plugin/pull/304)).
+- `no-nodejs-modules` reports a `require()` in a `try` block that does not use the module there, as in `try { fs = require("node:fs"); } catch { fs = null; }`. On mobile, `require()` returns `undefined` for a Node.js module instead of throwing, so the `catch` never runs and `fs` is `undefined` after it. Where the block uses the module, as in `const fs = require("node:fs"); fs.readFileSync(path);`, using `undefined` throws, and it still counts as guarded ([#304](https://github.com/obsidianmd/eslint-plugin/pull/304)).
 
 ## [0.6.0] - 2026-11-14
 

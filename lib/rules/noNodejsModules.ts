@@ -54,7 +54,7 @@ export default ruleCreator<[NoNodejsModulesOptions?], "noNodejs">({
         // TypeScript erases `import type` and `export type`. An import or
         // export whose specifiers are all inline `type` ones is erased too,
         // except with verbatimModuleSyntax, which keeps it as
-        // `import {} from "fs"`, and that still loads the module.
+        // `import {} from "node:fs"`, and that still loads the module.
         const keepsInlineTypeOnly =
             context.sourceCode.parserServices?.program?.getCompilerOptions()
                 .verbatimModuleSyntax === true;
@@ -101,7 +101,7 @@ export default ruleCreator<[NoNodejsModulesOptions?], "noNodejs">({
                 reportStatic(node, node.source.value);
             },
 
-            // import fs = require("fs");
+            // import fs = require("node:fs");
             TSImportEqualsDeclaration(node: TSESTree.TSImportEqualsDeclaration) {
                 const reference = node.moduleReference;
                 if (
@@ -164,12 +164,12 @@ export default ruleCreator<[NoNodejsModulesOptions?], "noNodejs">({
 
         // `require`, or `require` read from the global object: on desktop,
         // Electron's renderer puts Node's require() on `window`, so
-        // `window.require("fs")` and `(window as any).require("fs")` load the
-        // module just as a bare `require("fs")` does, and fail on mobile. Only
-        // the global object counts, and only where no local binding of that
-        // name shadows it: `x.require()` on anything else, such as Electron's
-        // `remote.require()` or a module loader of a library, is not Node's
-        // require() of this window.
+        // `window.require("node:fs")` and `(window as any).require("node:fs")`
+        // load the module just as a bare `require("node:fs")` does, and fail on
+        // mobile. Only the global object counts, and only where no local binding
+        // of that name shadows it: `x.require()` on anything else, such as
+        // Electron's `remote.require()` or a module loader of a library, is not
+        // Node's require() of this window.
         function isRequireCallee(callee: TSESTree.Expression): boolean {
             if (callee.type === AST_NODE_TYPES.Identifier) {
                 return callee.name === "require";
@@ -287,8 +287,8 @@ function isGuarded(
     node: TSESTree.CallExpression | TSESTree.ImportExpression,
     sourceCode: Readonly<TSESLint.SourceCode>,
 ): boolean {
-    // `window.require?.("fs")` calls require() only where the global object
-    // has it, as only the desktop app does. A bare `require?.("fs")` is no
+    // `window.require?.("node:fs")` calls require() only where the global object
+    // has it, as only the desktop app does. A bare `require?.("node:fs")` is no
     // guard: the `require` Obsidian passes to a plugin exists on mobile too, and
     // returns undefined there for a Node.js module.
     if (
