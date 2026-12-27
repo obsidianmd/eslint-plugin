@@ -394,7 +394,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
             code: `
                 export function read(path: string) {
                     try {
-                        const fs = require("fs") as typeof import("fs");
+                        const fs = require("node:fs") as typeof import("node:fs");
                         return fs.readFileSync(path);
                     } catch {
                         return null;
@@ -402,7 +402,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
                 }
                 export function cpus() {
                     try {
-                        return require("os").cpus();
+                        return require("node:os").cpus();
                     } catch {
                         return [];
                     }
@@ -411,8 +411,8 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
                     let EventEmitter;
                     let join;
                     try {
-                        EventEmitter = require("events");
-                        ({ join } = require("path"));
+                        EventEmitter = require("node:events");
+                        ({ join } = require("node:path"));
                         return [new EventEmitter(), join];
                     } catch {
                         return null;
@@ -420,7 +420,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
                 }
                 export function check() {
                     try {
-                        const assert = require("assert")!;
+                        const assert = require("node:assert")!;
                         assert(true);
                     } catch {
                         console.log("mobile");
@@ -433,7 +433,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
             code: `
                 let fs;
                 try {
-                    fs = window.require("fs");
+                    fs = window.require("node:fs");
                 } catch {
                     fs = null;
                 }
@@ -444,7 +444,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
             code: `
                 export function load(strict: boolean) {
                     try {
-                        return require("fs").promises;
+                        return require("node:fs").promises;
                     } catch (e) {
                         if (!strict) {
                             return null;
@@ -454,7 +454,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
                 }
                 export function open() {
                     try {
-                        return require("path").sep;
+                        return require("node:path").sep;
                     } catch (e) {
                         if (e instanceof TypeError) throw e;
                         return undefined;
@@ -462,7 +462,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
                 }
                 export function run() {
                     try {
-                        return require("os").EOL;
+                        return require("node:os").EOL;
                     } catch (e) {
                         const report = () => { return e; };
                         console.warn(report());
@@ -873,21 +873,21 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
             code: `
                 let fs;
                 try {
-                    fs = require("fs");
+                    fs = require("node:fs");
                 } catch {
                     fs = null;
                 }
                 fs.readFileSync("a");
                 export function load() {
                     try {
-                        return require("path");
+                        return require("node:path");
                     } catch {
                         return null;
                     }
                 }
                 export function start() {
                     try {
-                        const os = require("os");
+                        const os = require("node:os");
                         os?.cpus();
                         setTimeout(() => os.cpus(), 0);
                     } catch {
@@ -896,9 +896,9 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
                 }
             `,
             errors: [
-                { messageId: "noNodejs", data: { module: "fs" } },
-                { messageId: "noNodejs", data: { module: "path" } },
-                { messageId: "noNodejs", data: { module: "os" } },
+                { messageId: "noNodejs", data: { module: "node:fs" } },
+                { messageId: "noNodejs", data: { module: "node:path" } },
+                { messageId: "noNodejs", data: { module: "node:os" } },
             ],
         },
         {
@@ -906,7 +906,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
             code: `
                 export function load() {
                     try {
-                        return require("fs").promises;
+                        return require("node:fs").promises;
                     } catch (e) {
                         throw e;
                     }
@@ -921,7 +921,7 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
                 }
             `,
             errors: [
-                { messageId: "noNodejs", data: { module: "fs" } },
+                { messageId: "noNodejs", data: { module: "node:fs" } },
                 { messageId: "noNodejs", data: { module: "path" } },
             ],
         },
@@ -929,15 +929,15 @@ ruleTester.run("no-nodejs-modules", noNodejsModules, {
             name: "try without a catch, a call in a function defined in the try, and an import() not awaited there are not guarded",
             code: `
                 async function load() {
-                    try { require('fs').promises; } finally { console.log('done'); }
-                    try { setTimeout(() => require('path').sep, 0); } catch { console.log('mobile'); }
+                    try { require('node:fs').promises; } finally { console.log('done'); }
+                    try { setTimeout(() => require('node:path').sep, 0); } catch { console.log('mobile'); }
                     try { void import('os').then((os) => os.cpus()); } catch { console.log('mobile'); }
                     try {} catch { require('crypto'); }
                 }
             `,
             errors: [
-                { messageId: "noNodejs", data: { module: "fs" } },
-                { messageId: "noNodejs", data: { module: "path" } },
+                { messageId: "noNodejs", data: { module: "node:fs" } },
+                { messageId: "noNodejs", data: { module: "node:path" } },
                 { messageId: "noNodejs", data: { module: "os" } },
                 { messageId: "noNodejs", data: { module: "crypto" } },
             ],
