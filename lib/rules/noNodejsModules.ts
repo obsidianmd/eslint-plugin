@@ -1,5 +1,5 @@
-import { AST_NODE_TYPES } from "@typescript-eslint/utils";
-import type { TSESTree } from "@typescript-eslint/utils";
+import { AST_NODE_TYPES, ASTUtils } from "@typescript-eslint/utils";
+import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 import { isBuiltin } from "node:module";
 import { hasLocalBinding } from "../globalWindow.js";
 import { isManifestDesktopOnly } from "../manifest.js";
@@ -31,7 +31,7 @@ export default ruleCreator<[NoNodejsModulesOptions?], "noNodejs">({
         ],
         messages: {
             noNodejs:
-                "Do not import Node.js built-in module \"{{module}}\". Node.js APIs are not available on mobile. Use a dynamic import() or require() guarded by Platform.isDesktop instead.",
+                "Do not import Node.js built-in module \"{{module}}\". Node.js APIs are not available on mobile. Use a require() guarded by Platform.isDesktop instead.",
         },
     },
     // Must be [{}] rather than []: applyDefault iterates the defaults array, so
@@ -54,7 +54,7 @@ export default ruleCreator<[NoNodejsModulesOptions?], "noNodejs">({
         // TypeScript erases `import type` and `export type`. An import or
         // export whose specifiers are all inline `type` ones is erased too,
         // except with verbatimModuleSyntax, which keeps it as
-        // `import {} from "fs"`, and that still loads the module.
+        // `import {} from "node:fs"`, and that still loads the module.
         const keepsInlineTypeOnly =
             context.sourceCode.parserServices?.program?.getCompilerOptions()
                 .verbatimModuleSyntax === true;
@@ -101,7 +101,7 @@ export default ruleCreator<[NoNodejsModulesOptions?], "noNodejs">({
                 reportStatic(node, node.source.value);
             },
 
-            // import fs = require("fs");
+            // import fs = require("node:fs");
             TSImportEqualsDeclaration(node: TSESTree.TSImportEqualsDeclaration) {
                 const reference = node.moduleReference;
                 if (
@@ -126,7 +126,7 @@ export default ruleCreator<[NoNodejsModulesOptions?], "noNodejs">({
                 if (!isBuiltin(source)) {
                     return;
                 }
-                if (isGuardedByPlatformIsDesktop(node)) {
+                if (isGuarded(node, context.sourceCode)) {
                     return;
                 }
                 context.report({
@@ -151,7 +151,7 @@ export default ruleCreator<[NoNodejsModulesOptions?], "noNodejs">({
                 if (!isBuiltin(source)) {
                     return;
                 }
-                if (isGuardedByPlatformIsDesktop(node)) {
+                if (isGuarded(node, context.sourceCode)) {
                     return;
                 }
                 context.report({
@@ -164,12 +164,12 @@ export default ruleCreator<[NoNodejsModulesOptions?], "noNodejs">({
 
         // `require`, or `require` read from the global object: on desktop,
         // Electron's renderer puts Node's require() on `window`, so
-        // `window.require("fs")` and `(window as any).require("fs")` load the
-        // module just as a bare `require("fs")` does, and fail on mobile. Only
-        // the global object counts, and only where no local binding of that
-        // name shadows it: `x.require()` on anything else, such as Electron's
-        // `remote.require()` or a module loader of a library, is not Node's
-        // require() of this window.
+        // `window.require("node:fs")` and `(window as any).require("node:fs")`
+        // load the module just as a bare `require("node:fs")` does, and fail on
+        // mobile. Only the global object counts, and only where no local binding
+        // of that name shadows it: `x.require()` on anything else, such as
+        // Electron's `remote.require()` or a module loader of a library, is not
+        // Node's require() of this window.
         function isRequireCallee(callee: TSESTree.Expression): boolean {
             if (callee.type === AST_NODE_TYPES.Identifier) {
                 return callee.name === "require";
@@ -283,11 +283,14 @@ function desktopWhenFalse(expr: TSESTree.Expression): boolean {
     return false;
 }
 
-function isGuardedByPlatformIsDesktop(node: TSESTree.CallExpression | TSESTree.ImportExpression): boolean {
-    // `window.require?.("fs")` calls require() only where the global object
-    // has it, as only the desktop app does. A bare `require?.("fs")` is no
-    // guard: the bundle's own `require` exists on mobile too, and throws there
-    // for a Node.js module.
+function isGuarded(
+    node: TSESTree.CallExpression | TSESTree.ImportExpression,
+    sourceCode: Readonly<TSESLint.SourceCode>,
+): boolean {
+    // `window.require?.("node:fs")` calls require() only where the global object
+    // has it, as only the desktop app does. A bare `require?.("node:fs")` is no
+    // guard: the `require` Obsidian passes to a plugin exists on mobile too, and
+    // returns undefined there for a Node.js module.
     if (
         node.type === AST_NODE_TYPES.CallExpression &&
         node.optional &&
@@ -349,16 +352,15 @@ function isGuardedByPlatformIsDesktop(node: TSESTree.CallExpression | TSESTree.I
                 return true;
             }
         } else if (current.type === AST_NODE_TYPES.TryStatement) {
-            // try { require("fs") } catch { ... }: on mobile the catch runs. An
-            // import() rejects instead of throwing, which the catch sees only
-            // when it is awaited there. A catch that always throws, as in
-            // `catch (e) { throw e; }`, hands the failure on, and is no guard.
+            // The try guards the call if its catch runs on mobile. A catch that
+            // always throws, as in `catch (e) { throw e; }`, hands the failure
+            // on, and is no guard.
             if (
                 inSameFunction &&
                 prevChild === current.block &&
                 current.handler !== null &&
                 !alwaysThrows(current.handler.body) &&
-                (node.type === AST_NODE_TYPES.CallExpression || isAwaited(node))
+                throwsInBlockOnMobile(node, current.block, sourceCode)
             ) {
                 return true;
             }
@@ -375,21 +377,86 @@ function isGuardedByPlatformIsDesktop(node: TSESTree.CallExpression | TSESTree.I
     return false;
 }
 
-// `await import("fs")`, also through a type assertion.
-function isAwaited(node: TSESTree.Node): boolean {
-    let child = node;
-    let parent = node.parent;
-    while (
-        parent &&
-        (parent.type === AST_NODE_TYPES.TSAsExpression ||
-            parent.type === AST_NODE_TYPES.TSTypeAssertion ||
-            parent.type === AST_NODE_TYPES.TSNonNullExpression ||
-            parent.type === AST_NODE_TYPES.TSSatisfiesExpression)
-    ) {
-        child = parent;
-        parent = parent.parent;
+// Whether loading a Node.js module with `node` makes `block`, which holds it,
+// throw on mobile:
+// - import() rejects, which throws only where it is awaited;
+// - window.require() throws, since the global object has no `require`;
+// - a bare require() returns undefined, and only using that throws.
+function throwsInBlockOnMobile(
+    node: TSESTree.CallExpression | TSESTree.ImportExpression,
+    block: TSESTree.BlockStatement,
+    sourceCode: Readonly<TSESLint.SourceCode>,
+): boolean {
+    if (node.type === AST_NODE_TYPES.ImportExpression) {
+        return withTypeWrappers(node).parent?.type === AST_NODE_TYPES.AwaitExpression;
     }
-    return parent?.type === AST_NODE_TYPES.AwaitExpression && parent.argument === child;
+    if (node.callee.type !== AST_NODE_TYPES.Identifier || throwsWhenUndefined(node)) {
+        return true;
+    }
+    const target = getAssignedIdentifier(node);
+    if (!target) {
+        return false;
+    }
+    const scope = sourceCode.getScope(node);
+    const references = ASTUtils.findVariable(scope, target)?.references ?? [];
+    return references.some(
+        ({ from, identifier }) =>
+            from.variableScope === scope.variableScope &&
+            identifier.range[0] > node.range[1] &&
+            identifier.range[1] <= block.range[1] &&
+            throwsWhenUndefined(identifier),
+    );
+}
+
+// `x` in `const x = <node>` or `x = <node>`.
+function getAssignedIdentifier(node: TSESTree.Node): TSESTree.Identifier | undefined {
+    const parent = withTypeWrappers(node).parent;
+    let target: TSESTree.Node | undefined;
+    if (parent?.type === AST_NODE_TYPES.VariableDeclarator) {
+        target = parent.id;
+    } else if (parent?.type === AST_NODE_TYPES.AssignmentExpression) {
+        target = parent.left;
+    }
+    return target?.type === AST_NODE_TYPES.Identifier ? target : undefined;
+}
+
+// Whether the code around `node` throws if its value is undefined: `node.x`,
+// `node()`, `new node()` or `const { x } = node`.
+function throwsWhenUndefined(node: TSESTree.Node): boolean {
+    const outer = withTypeWrappers(node);
+    const parent = outer.parent;
+    switch (parent?.type) {
+        case AST_NODE_TYPES.MemberExpression:
+            return parent.object === outer && !parent.optional;
+        case AST_NODE_TYPES.CallExpression:
+            return parent.callee === outer && !parent.optional;
+        case AST_NODE_TYPES.NewExpression:
+            return parent.callee === outer;
+        case AST_NODE_TYPES.VariableDeclarator:
+            return isDestructuringPattern(parent.id);
+        case AST_NODE_TYPES.AssignmentExpression:
+            return parent.right === outer && isDestructuringPattern(parent.left);
+        default:
+            return false;
+    }
+}
+
+function isDestructuringPattern(node: TSESTree.Node): boolean {
+    return node.type === AST_NODE_TYPES.ObjectPattern || node.type === AST_NODE_TYPES.ArrayPattern;
+}
+
+// `node`, or the outermost type assertion, `satisfies` or `!` around it.
+function withTypeWrappers(node: TSESTree.Node): TSESTree.Node {
+    let current = node;
+    while (
+        current.parent?.type === AST_NODE_TYPES.TSAsExpression ||
+        current.parent?.type === AST_NODE_TYPES.TSTypeAssertion ||
+        current.parent?.type === AST_NODE_TYPES.TSNonNullExpression ||
+        current.parent?.type === AST_NODE_TYPES.TSSatisfiesExpression
+    ) {
+        current = current.parent;
+    }
+    return current;
 }
 
 /**

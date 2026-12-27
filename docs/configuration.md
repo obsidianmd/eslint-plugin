@@ -169,13 +169,13 @@ Keep the block scoped to your TypeScript files: typescript-eslint's type-aware r
 [Common errors](#-requires-type-information-on-license-manifestjson-or-packagejson)).
 
 `@typescript-eslint/no-require-imports` is off again for the reason the recommended config turns it
-off: [`no-nodejs-modules`](rules/no-nodejs-modules.md) asks for a dynamic `import()` or a `require()`
-guarded by `Platform.isDesktop` where code needs a Node.js module, and that rule reports every
-`require()`. `strictTypeChecked` also turns `@typescript-eslint/require-await`,
+off: [`no-nodejs-modules`](rules/no-nodejs-modules.md) asks for a `require()` guarded by
+`Platform.isDesktop` where code needs a Node.js module, and that rule reports every `require()`.
+`strictTypeChecked` also turns `@typescript-eslint/require-await`,
 `@typescript-eslint/ban-ts-comment` and `prefer-const` back on, which the recommended config leaves
 off. The example keeps them, since they contradict nothing this plugin asks for. `require-await`
-does report a view's `async onOpen()` or `onClose()` that never awaits (Obsidian types both to return
-a Promise); turn it off too if you keep those `async`.
+does report a view's `async onOpen()` or `onClose()` that never awaits (Obsidian types both to
+return a Promise); turn it off too if you keep those `async`.
 
 ## Overriding rules
 
