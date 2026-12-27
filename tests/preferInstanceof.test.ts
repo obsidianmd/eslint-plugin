@@ -1805,8 +1805,9 @@ export function onClick(e: React.MouseEvent) { if (e.target instanceof HTMLEleme
 
 // Popout windows came with Obsidian 0.15.0, and instanceOf() and targetNode
 // with 0.15.3: below 0.15.0 nothing is reported, and below 0.15.3 nothing is
-// fixed or suggested. With no version known, the fix stays, and a suggestion
-// says which version it needs.
+// fixed or suggested. From 1.16.0 plain `instanceof` works across windows and
+// instanceOf() is deprecated, so nothing is reported. With no version known,
+// the fix stays, and a suggestion says which version it needs.
 const versionRuleTester = new RuleTester();
 const versionObsidianRuleTester = new RuleTester({
     languageOptions: {
@@ -1826,6 +1827,21 @@ const NULLABLE_CHECK = `${OBSIDIAN_INSTANCEOF}
 versionRuleTester.run("prefer-instanceof and minAppVersion", preferInstanceofRule, {
     valid: [
         { name: "below 0.15.0, which has no popout windows, nothing is reported", code: NODE_CHECK, options: at("0.14.9") },
+        {
+            name: "at 1.16.0, where instanceof works across windows, nothing is reported",
+            code: NODE_CHECK,
+            options: at("1.16.0"),
+        },
+        {
+            name: "at 1.16.0 a nullable value is not reported",
+            code: NULLABLE_CHECK,
+            options: at("1.16.0"),
+        },
+        {
+            name: "above 1.16.0 nothing is reported",
+            code: NODE_CHECK,
+            options: at("1.16.2"),
+        },
     ],
     invalid: [
         {
@@ -1852,6 +1868,13 @@ versionRuleTester.run("prefer-instanceof and minAppVersion", preferInstanceofRul
             name: "at 0.15.3 it is fixed",
             code: NODE_CHECK,
             options: at("0.15.3"),
+            output: NODE_CHECK.replace("el instanceof HTMLElement", "el.instanceOf(HTMLElement)"),
+            errors: [{ messageId: "preferInstanceof" }],
+        },
+        {
+            name: "at 1.15.9 it is fixed",
+            code: NODE_CHECK,
+            options: at("1.15.9"),
             output: NODE_CHECK.replace("el instanceof HTMLElement", "el.instanceOf(HTMLElement)"),
             errors: [{ messageId: "preferInstanceof" }],
         },
@@ -1887,7 +1910,14 @@ const TARGET_CHECK = "export function f(e: MouseEvent) { if (e.target instanceof
 const RELATED_CHECK = "export function f(e: MouseEvent) { if (e.relatedTarget instanceof Node) {} }";
 
 versionObsidianRuleTester.run("prefer-instanceof on event targets and minAppVersion", preferInstanceofRule, {
-    valid: [{ name: "below 0.15.0 an event target is not reported", code: TARGET_CHECK, options: at("0.14.9") }],
+    valid: [
+        { name: "below 0.15.0 an event target is not reported", code: TARGET_CHECK, options: at("0.14.9") },
+        {
+            name: "at 1.16.0 an event target is not reported",
+            code: TARGET_CHECK,
+            options: at("1.16.0"),
+        },
+    ],
     invalid: [
         {
             name: "at 0.15.2 an event target is reported without a suggestion",
@@ -1900,6 +1930,18 @@ versionObsidianRuleTester.run("prefer-instanceof on event targets and minAppVers
             name: "at 0.15.3 targetNode is suggested",
             code: TARGET_CHECK,
             options: at("0.15.3"),
+            output: null,
+            errors: [
+                {
+                    messageId: "preferInstanceofOnEventTarget",
+                    suggestions: [{ messageId: "useTargetNode", output: TARGET_CHECK.replace("e.target instanceof HTMLElement", "e.targetNode?.instanceOf(HTMLElement)") }],
+                },
+            ],
+        },
+        {
+            name: "at 1.15.9 targetNode is suggested",
+            code: TARGET_CHECK,
+            options: at("1.15.9"),
             output: null,
             errors: [
                 {
