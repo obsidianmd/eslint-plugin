@@ -1,6 +1,6 @@
 import type { ESLint } from "eslint";
-import { gte as semverGte, valid as semverValid } from "semver";
 import tseslint from "typescript-eslint";
+import { isVersionAtLeast } from "./minAppVersion.js";
 import { DECLARATIVE_MIN_VERSION } from "./rules/settingsTab/shared.js";
 import type { PluginManifest } from "./types/manifest.js";
 
@@ -78,6 +78,10 @@ export const noUnusedVarsOptions = [{
     ...(supportsIgnoreUsingDeclarations ? { ignoreUsingDeclarations: true } : {}),
 }] as const;
 
+// The obsidian typings mark Node#instanceOf() and UIEvent#instanceOf()
+// `@deprecated Since 1.16.0`, where plain `instanceof` works across windows.
+const INSTANCE_OF_DEPRECATED_SINCE = "1.16.0";
+
 /**
  * The options for `@typescript-eslint/no-deprecated`, for a plugin with this
  * manifest.
@@ -91,9 +95,10 @@ export function noDeprecatedOptions(manifest: PluginManifest | null) {
     // display() is only reported here from minAppVersion 1.13.0. Like those
     // rules, an unknown or invalid minAppVersion reports nothing.
     const minAppVersion = (manifest as { minAppVersion?: unknown } | null)?.minAppVersion;
-    const displayIsDeprecated = typeof minAppVersion === "string"
-        && semverValid(minAppVersion) !== null
-        && semverGte(minAppVersion, DECLARATIVE_MIN_VERSION);
+    const displayIsDeprecated = isVersionAtLeast(minAppVersion, DECLARATIVE_MIN_VERSION) === true;
+    // Below 1.16 a plugin still needs instanceOf() for popout windows, and
+    // prefer-instanceof asks for it, also when minAppVersion is unknown.
+    const instanceOfIsDeprecated = isVersionAtLeast(minAppVersion, INSTANCE_OF_DEPRECATED_SINCE) === true;
     return [{
         allow: [
             // The standard caretPositionFromPoint only reached WebKit in
@@ -110,6 +115,9 @@ export function noDeprecatedOptions(manifest: PluginManifest | null) {
                 // the @deprecated tag from SettingTab#display(). As with
                 // caretRangeFromPoint, this allows any deprecated `display`.
                 { from: "file", name: "display" },
+            ]),
+            ...(instanceOfIsDeprecated ? [] : [
+                { from: "package", package: "obsidian", name: "instanceOf" },
             ]),
         ],
     }];

@@ -45,7 +45,14 @@ export function toVersion(raw: string): string | undefined {
  * false, and says which version it needs when this is undefined.
  */
 export function supportsVersion(option: string | undefined, since: string): boolean | undefined {
-    const raw: unknown = option ?? getManifest()?.minAppVersion;
+    return isVersionAtLeast(option ?? getManifest()?.minAppVersion, since);
+}
+
+/**
+ * Whether `raw`, a `minAppVersion` as written, is `since` or later, or
+ * undefined when it is not a version that can be read.
+ */
+export function isVersionAtLeast(raw: unknown, since: string): boolean | undefined {
     if ((typeof raw !== "string" && typeof raw !== "number") || raw === "") {
         return undefined;
     }

@@ -1,5 +1,9 @@
 import assert from "node:assert";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { RuleTester } from "@typescript-eslint/rule-tester";
+import { Linter } from "eslint";
 import tseslint from "typescript-eslint";
 import plugin from "../lib/index.js";
 import { noDeprecatedOptions } from "../lib/ruleOptions.js";
@@ -120,13 +124,29 @@ new RuleTester().run("no-deprecated as configured", rule, {
 			options: declarativeOptions,
 			errors: [{ messageId: "deprecatedWithReason" as const }],
 		})),
+		{
+			name: "a plugin's own deprecated instanceOf() is still reported",
+			code: `
+				class Shape {
+					/** @deprecated Use kind. */
+					instanceOf(): boolean { return true; }
+				}
+				new Shape().instanceOf();
+			`,
+			options,
+			errors: [{ messageId: "deprecatedWithReason" }],
+		},
 	],
 });
 
 describe("noDeprecatedOptions", () => {
-	function allowsDisplay(manifest: PluginManifest | null): boolean {
+	function allows(name: string, manifest: PluginManifest | null): boolean {
 		const [{ allow }] = noDeprecatedOptions(manifest);
-		return allow.some((specifier) => specifier.name === "display");
+		return allow.some((specifier) => specifier.name === name);
+	}
+
+	function allowsDisplay(manifest: PluginManifest | null): boolean {
+		return allows("display", manifest);
 	}
 
 	it("allows display() when minAppVersion is below 1.13.0", () => {
@@ -138,13 +158,23 @@ describe("noDeprecatedOptions", () => {
 	it("does not allow display() from minAppVersion 1.13.0", () => {
 		assert.strictEqual(allowsDisplay(manifestWith("1.13.0")), false);
 		assert.strictEqual(allowsDisplay(manifestWith("1.14.4")), false);
+		assert.strictEqual(allowsDisplay(manifestWith("1.13")), false);
+		assert.strictEqual(allowsDisplay(manifestWith(1.13)), false);
 	});
 
 	it("allows display() when minAppVersion is unknown or invalid, like the settings-tab rules", () => {
 		assert.strictEqual(allowsDisplay(null), true);
 		assert.strictEqual(allowsDisplay({} as PluginManifest), true);
 		assert.strictEqual(allowsDisplay(manifestWith("latest")), true);
-		assert.strictEqual(allowsDisplay(manifestWith(1.13)), true);
+	});
+
+	it("allows instanceOf() until minAppVersion 1.16.0, and when it is unknown or invalid", () => {
+		for (const manifest of [null, manifestWith("latest"), manifestWith("1.15.9"), manifestWith("1.16.0-beta.1")]) {
+			assert.strictEqual(allows("instanceOf", manifest), true);
+		}
+		for (const minAppVersion of ["1.16.0", "1.16", "1.16.2"]) {
+			assert.strictEqual(allows("instanceOf", manifestWith(minAppVersion)), false);
+		}
 	});
 
 	it("always allows caretRangeFromPoint", () => {
@@ -152,5 +182,75 @@ describe("noDeprecatedOptions", () => {
 			const [{ allow }] = noDeprecatedOptions(manifest);
 			assert.ok(allow.some((specifier) => specifier.name === "caretRangeFromPoint"));
 		}
+	});
+});
+
+// The obsidian typings installed here do not have the tag that 1.16.0 adds to
+// instanceOf(), so lint a project whose obsidian package declares it that way.
+describe("no-deprecated on instanceOf() with the obsidian 1.16 typings", () => {
+	const code = [
+		`import "obsidian";`,
+		`export const onNode = (node: Node) => node.instanceOf(HTMLElement);`,
+		`export const onEvent = (event: UIEvent) => event.instanceOf(MouseEvent);`,
+	].join("\n");
+	let dir: string;
+
+	before(() => {
+		dir = fs.mkdtempSync(path.join(os.tmpdir(), "no-deprecated-instance-of-"));
+		const obsidian = path.join(dir, "node_modules", "obsidian");
+		fs.mkdirSync(obsidian, { recursive: true });
+		fs.writeFileSync(
+			path.join(obsidian, "package.json"),
+			JSON.stringify({ name: "obsidian", version: "1.16.0", types: "obsidian.d.ts" }),
+		);
+		fs.writeFileSync(path.join(obsidian, "obsidian.d.ts"), `
+			declare global {
+				interface Node {
+					/** @deprecated Since 1.16.0. */
+					instanceOf<T>(type: { new (): T }): this is T;
+				}
+				interface UIEvent {
+					/** @deprecated Since 1.16.0. */
+					instanceOf<T>(type: { new (...data: any[]): T }): this is T;
+				}
+			}
+			export {};
+		`);
+		fs.writeFileSync(path.join(dir, "tsconfig.json"), JSON.stringify({
+			compilerOptions: { strict: true, target: "es2022", module: "commonjs", lib: ["es2022", "dom"], types: [] },
+			include: ["main.ts"],
+		}));
+		fs.writeFileSync(path.join(dir, "main.ts"), code);
+	});
+
+	after(() => {
+		fs.rmSync(dir, { recursive: true, force: true });
+	});
+
+	function reportedLines(minAppVersion: string): number[] {
+		const messages = new Linter({ cwd: dir }).verify(
+			code,
+			[{
+				files: ["**/*.ts"],
+				languageOptions: {
+					parser: tseslint.parser,
+					parserOptions: { project: "./tsconfig.json", tsconfigRootDir: dir, disallowAutomaticSingleRunInference: true },
+				},
+				plugins: { "@typescript-eslint": tseslint.plugin },
+				rules: { "@typescript-eslint/no-deprecated": ["error", ...noDeprecatedOptions(manifestWith(minAppVersion))] },
+			}],
+			path.join(dir, "main.ts"),
+		);
+		assert.deepStrictEqual(messages.filter((m) => m.fatal).map((m) => m.message), []);
+		return messages.map((m) => m.line);
+	}
+
+	it("allows it at minAppVersion 1.15.9 and with an unreadable one", () => {
+		assert.deepStrictEqual(reportedLines("1.15.9"), []);
+		assert.deepStrictEqual(reportedLines("latest"), []);
+	});
+
+	it("reports it from minAppVersion 1.16.0", () => {
+		assert.deepStrictEqual(reportedLines("1.16.0"), [2, 3]);
 	});
 });

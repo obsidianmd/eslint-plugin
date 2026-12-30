@@ -172,8 +172,12 @@ describe("manifest fallback in the linted repo's working directory", () => {
             assert.ok(allowed(noManifest).includes("display"));
         });
 
+        it("allows instanceOf() when there is no manifest", () => {
+            assert.ok(allowed(noManifest).includes("instanceOf"));
+        });
+
         it("reports SettingTab#display() from minAppVersion 1.13.0", () => {
-            assert.deepStrictEqual(allowed(declarativeSettings), ["caretRangeFromPoint"]);
+            assert.ok(!allowed(declarativeSettings).includes("display"));
         });
     });
 
