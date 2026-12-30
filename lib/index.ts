@@ -232,7 +232,8 @@ const recommendedPluginRulesConfigBase: RulesConfig = {
 // obsidianmd rules they only run on TS files, but they are not obsidianmd rules,
 // so they stay out of `ruleConfigs`.
 const recommendedTypeCheckedGeneralRules: RulesConfig = {
-    // Allows caretRangeFromPoint, and SettingTab#display() below minAppVersion 1.13.
+    // Allows caretRangeFromPoint, SettingTab#display() below minAppVersion 1.13,
+    // and instanceOf() below 1.16.
     "@typescript-eslint/no-deprecated": ["warn", ...noDeprecatedOptions(manifest)],
     // Obsidian's Setting and BaseComponent declare a chaining `then`, so the
     // upstream rule reports them as promises (#181). obsidianmd/no-misused-promises

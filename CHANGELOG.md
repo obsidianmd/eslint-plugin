@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The recommended config's `@typescript-eslint/no-deprecated` allows `instanceOf()` while `minAppVersion` is below 1.16.0, or there is no valid one. The `obsidian` 1.16 typings mark it deprecated, so it was reported where `prefer-instanceof` asks for it. A `minAppVersion` of `1.13`, without the patch number, now counts as 1.13.0 for the `display()` allowance, as it does in the settings-tab rules.
+
 ## [0.6.0] - 2026-11-14
 
 Fixes found by linting the community plugins, about 10,300, with 0.5.1. The number of findings
